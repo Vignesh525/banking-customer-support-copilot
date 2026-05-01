@@ -1,0 +1,28 @@
+{
+  "skills": [
+    {
+      "name": "transaction-analysis",
+      "description": "Analyze transaction failures, status, and provide explanations for transaction issues",
+      "keywords": ["transaction", "payment", "transfer", "failed", "declined", "status", "balance"],
+      "path": "skills/transaction-analysis/skill.md"
+    },
+    {
+      "name": "fraud-explanation",
+      "description": "Explain fraud alerts, suspicious activity, and card blocks to customers",
+      "keywords": ["fraud", "suspicious", "blocked", "unauthorized", "security", "alert", "card blocked"],
+      "path": "skills/fraud-explanation/skill.md"
+    },
+    {
+      "name": "compliance-response",
+      "description": "Handle KYC, regulatory compliance, and document verification queries",
+      "keywords": ["KYC", "compliance", "documents", "verification", "identity", "regulatory", "AML"],
+      "path": "skills/compliance-response/skill.md"
+    },
+    {
+      "name": "dispute-handling",
+      "description": "Guide users through raising a transaction dispute and chargebacks",
+      "keywords": ["dispute", "chargeback", "refund", "unauthorized charge", "wrong amount", "contest"],
+      "path": "skills/dispute-handling/skill.md"
+    }
+  ]
+}
