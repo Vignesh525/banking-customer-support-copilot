@@ -1,166 +1,107 @@
-"""Data service module - provides customer and transaction data context."""
+"""Data service module - fetches customer and transaction data from the database."""
+
+import json
+from db import get_connection
 
 
-def get_customer_profile(customer_id="CUST-001"):
-    """Fetch customer profile data."""
-    customers = {
-        "CUST-001": {
-            "customer_id": "CUST-001",
-            "name": "Rajesh Kumar",
-            "account_number": "ACC-10045678",
-            "account_type": "Savings",
-            "branch": "Mumbai - Andheri West",
-            "phone": "+91-98765-XXXXX",
-            "email": "rajesh.k***@gmail.com",
-            "kyc_status": "Pending Renewal",
-            "kyc_expiry": "2026-03-15",
-            "account_status": "Active",
-            "relationship_since": "2019-06-10",
-            "risk_category": "Low"
-        },
-        "CUST-002": {
-            "customer_id": "CUST-002",
-            "name": "Priya Sharma",
-            "account_number": "ACC-10098234",
-            "account_type": "Current",
-            "branch": "Delhi - Connaught Place",
-            "phone": "+91-87654-XXXXX",
-            "email": "priya.s***@outlook.com",
-            "kyc_status": "Verified",
-            "kyc_expiry": "2027-11-20",
-            "account_status": "Active",
-            "relationship_since": "2021-02-14",
-            "risk_category": "Medium"
+def get_customer_profile(customer_id):
+    """Fetch customer profile from the database."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM customers WHERE customer_id = ?", (customer_id,)
+        ).fetchone()
+        if row:
+            return dict(row)
+        return None
+
+
+def get_transaction_data(customer_id):
+    """Fetch recent transactions and account info from the database."""
+    with get_connection() as conn:
+        # Get recent transactions (last 5)
+        rows = conn.execute(
+            """SELECT transaction_id, date, type, amount, status, reason, recipient, channel
+               FROM transactions 
+               WHERE customer_id = ? 
+               ORDER BY date DESC LIMIT 5""",
+            (customer_id,)
+        ).fetchall()
+        
+        # Get account balance info
+        customer = conn.execute(
+            "SELECT account_balance, daily_limit, monthly_spend FROM customers WHERE customer_id = ?",
+            (customer_id,)
+        ).fetchone()
+        
+        return {
+            "recent_transactions": [dict(r) for r in rows],
+            "account_balance": customer["account_balance"] if customer else 0,
+            "daily_limit": customer["daily_limit"] if customer else 0,
+            "monthly_spend": customer["monthly_spend"] if customer else 0
         }
-    }
-    return customers.get(customer_id, customers["CUST-001"])
 
 
-def get_transaction_data(customer_id="CUST-001"):
-    """Fetch recent transaction data for the customer."""
-    transactions = {
-        "CUST-001": {
-            "recent_transactions": [
-                {
-                    "transaction_id": "TXN-78901",
-                    "date": "2026-04-30",
-                    "type": "UPI Transfer",
-                    "amount": 5000,
-                    "status": "FAILED",
-                    "reason": "Insufficient balance",
-                    "recipient": "Merchant - Flipkart",
-                    "channel": "Mobile App"
-                },
-                {
-                    "transaction_id": "TXN-78899",
-                    "date": "2026-04-29",
-                    "type": "ATM Withdrawal",
-                    "amount": 10000,
-                    "status": "SUCCESS",
-                    "reason": None,
-                    "recipient": None,
-                    "channel": "ATM - Andheri"
-                },
-                {
-                    "transaction_id": "TXN-78895",
-                    "date": "2026-04-28",
-                    "type": "NEFT Transfer",
-                    "amount": 25000,
-                    "status": "SUCCESS",
-                    "reason": None,
-                    "recipient": "Rent - Landlord",
-                    "channel": "Net Banking"
-                }
-            ],
-            "account_balance": 3250.50,
-            "daily_limit": 50000,
-            "monthly_spend": 78500
-        },
-        "CUST-002": {
-            "recent_transactions": [
-                {
-                    "transaction_id": "TXN-89012",
-                    "date": "2026-04-30",
-                    "type": "POS Transaction",
-                    "amount": 45000,
-                    "status": "BLOCKED",
-                    "reason": "Suspicious activity - unusual location",
-                    "recipient": "Electronics Store - Jaipur",
-                    "channel": "Card Swipe"
-                },
-                {
-                    "transaction_id": "TXN-89010",
-                    "date": "2026-04-30",
-                    "type": "Online Purchase",
-                    "amount": 12500,
-                    "status": "BLOCKED",
-                    "reason": "Multiple rapid transactions detected",
-                    "recipient": "Amazon.in",
-                    "channel": "Online"
-                },
-                {
-                    "transaction_id": "TXN-89005",
-                    "date": "2026-04-29",
-                    "type": "UPI Transfer",
-                    "amount": 2000,
-                    "status": "SUCCESS",
-                    "reason": None,
-                    "recipient": "Grocery Store",
-                    "channel": "Mobile App"
-                }
-            ],
-            "account_balance": 125000.00,
-            "daily_limit": 200000,
-            "monthly_spend": 165000
-        }
-    }
-    return transactions.get(customer_id, transactions["CUST-001"])
+def get_fraud_alerts(customer_id):
+    """Fetch active fraud alerts from the database."""
+    with get_connection() as conn:
+        row = conn.execute(
+            """SELECT * FROM fraud_alerts 
+               WHERE customer_id = ? AND resolved = 0
+               ORDER BY alert_date DESC LIMIT 1""",
+            (customer_id,)
+        ).fetchone()
+        
+        if row:
+            result = dict(row)
+            # Parse JSON fields
+            result["triggers"] = json.loads(result["triggers"]) if result["triggers"] else []
+            result["actions_taken"] = json.loads(result["actions_taken"]) if result["actions_taken"] else []
+            result["resolution_options"] = json.loads(result["resolution_options"]) if result["resolution_options"] else []
+            return result
+        return {"message": "No active fraud alerts for this customer"}
 
 
-def get_fraud_alerts(customer_id="CUST-002"):
-    """Fetch fraud alert details for a customer."""
-    alerts = {
-        "CUST-002": {
-            "alert_id": "FRD-2026-04301",
-            "alert_date": "2026-04-30",
-            "alert_type": "Suspicious Transaction Pattern",
-            "severity": "High",
-            "triggers": [
-                "Transaction attempted from Jaipur - customer's usual location is Delhi",
-                "Two high-value transactions within 5 minutes",
-                "Amount exceeds typical spending pattern by 300%"
-            ],
-            "actions_taken": [
-                "Card temporarily blocked",
-                "SMS and email alert sent to registered contact",
-                "Transaction held for review"
-            ],
-            "card_last_four": "4532",
-            "card_status": "Temporarily Blocked",
-            "resolution_options": [
-                "Verify identity via OTP and unblock card",
-                "Visit nearest branch with photo ID",
-                "Call customer care to confirm transactions"
-            ]
-        }
-    }
-    return alerts.get(customer_id, {"message": "No active fraud alerts"})
+def get_compliance_data(customer_id):
+    """Fetch compliance/KYC data from the database."""
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT * FROM compliance WHERE customer_id = ?", (customer_id,)
+        ).fetchone()
+        
+        if row:
+            result = dict(row)
+            # Parse JSON fields
+            result["documents_on_file"] = json.loads(result["documents_on_file"]) if result["documents_on_file"] else []
+            result["documents_required"] = json.loads(result["documents_required"]) if result["documents_required"] else []
+            result["submission_channels"] = json.loads(result["submission_channels"]) if result["submission_channels"] else []
+            return result
+        return {"message": "No compliance data found for this customer"}
 
 
-def get_dispute_data(customer_id="CUST-001"):
-    """Fetch dispute-related data for a customer."""
-    disputes = {
-        "CUST-001": {
-            "existing_disputes": [],
-            "eligible_transactions": [
-                {
-                    "transaction_id": "TXN-78901",
-                    "date": "2026-04-30",
-                    "amount": 5000,
-                    "merchant": "Flipkart",
-                    "dispute_window_remaining": "28 days"
-                }
-            ],
+def get_dispute_data(customer_id):
+    """Fetch dispute-related data from the database."""
+    with get_connection() as conn:
+        # Get existing disputes
+        disputes = conn.execute(
+            """SELECT dispute_id, transaction_id, status, filed_date, resolution_date, reason
+               FROM disputes WHERE customer_id = ?
+               ORDER BY filed_date DESC""",
+            (customer_id,)
+        ).fetchall()
+        
+        # Get transactions eligible for dispute (failed/blocked in last 30 days)
+        eligible = conn.execute(
+            """SELECT transaction_id, date, amount, recipient as merchant, 
+                      '30 days from ' || date as dispute_window
+               FROM transactions 
+               WHERE customer_id = ? AND status IN ('FAILED', 'BLOCKED', 'HELD')
+               ORDER BY date DESC LIMIT 5""",
+            (customer_id,)
+        ).fetchall()
+        
+        return {
+            "existing_disputes": [dict(d) for d in disputes],
+            "eligible_transactions": [dict(e) for e in eligible],
             "dispute_policy": {
                 "max_dispute_window": "30 days from transaction date",
                 "required_documents": [
@@ -170,42 +111,25 @@ def get_dispute_data(customer_id="CUST-001"):
                 ],
                 "investigation_timeline": "7-10 business days",
                 "provisional_credit": "Eligible for amounts over Rs. 5000",
-                "contact_channels": ["Phone: 1800-XXX-XXXX", "Email: disputes@bank.com", "Branch visit"]
+                "contact_channels": [
+                    "Phone: 1800-XXX-XXXX",
+                    "Email: disputes@bank.com",
+                    "Branch visit"
+                ]
             }
         }
-    }
-    return disputes.get(customer_id, disputes["CUST-001"])
-
-
-def get_compliance_data(customer_id="CUST-001"):
-    """Fetch compliance and KYC-related data for a customer."""
-    compliance = {
-        "CUST-001": {
-            "kyc_status": "Pending Renewal",
-            "kyc_last_verified": "2023-03-15",
-            "kyc_expiry": "2026-03-15",
-            "days_overdue": 47,
-            "documents_on_file": ["PAN Card", "Aadhaar Card", "Address Proof (2023)"],
-            "documents_required": [
-                {"document": "Updated Address Proof", "reason": "Older than 3 months"},
-                {"document": "Recent Passport-size Photo", "reason": "Mandatory for renewal"},
-                {"document": "PAN Card", "reason": "Already on file - no action needed"}
-            ],
-            "submission_channels": [
-                "Upload via Mobile App (Settings > KYC Update)",
-                "Upload via Net Banking (Profile > Documents)",
-                "Visit branch with original documents"
-            ],
-            "account_restriction_warning": "Account may be restricted for high-value transactions if KYC not renewed by 2026-06-15",
-            "processing_time": "2-3 business days after document submission"
-        }
-    }
-    return compliance.get(customer_id, compliance["CUST-001"])
 
 
 def get_context_for_skill(skill_name, customer_id="CUST-001"):
-    """Get the appropriate data context based on the skill being used."""
+    """Get the appropriate data context based on the skill being used.
+    
+    This is the main interface that connects skills to the database.
+    Skills remain decoupled - they only receive data as context.
+    """
     customer_profile = get_customer_profile(customer_id)
+    
+    if not customer_profile:
+        return {"error": f"Customer {customer_id} not found"}
 
     if skill_name == "transaction-analysis":
         transaction_data = get_transaction_data(customer_id)
@@ -214,7 +138,7 @@ def get_context_for_skill(skill_name, customer_id="CUST-001"):
             "transactions": transaction_data
         }
     elif skill_name == "fraud-explanation":
-        fraud_data = get_fraud_alerts(customer_id if customer_id == "CUST-002" else "CUST-002")
+        fraud_data = get_fraud_alerts(customer_id)
         return {
             "customer": customer_profile,
             "fraud_alerts": fraud_data

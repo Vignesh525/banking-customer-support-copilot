@@ -1,4 +1,4 @@
-"""End-to-end test for the Banking AI Copilot."""
+"""End-to-end test for the Banking AI Copilot with DB-based data context."""
 
 import sys
 import io
@@ -10,27 +10,36 @@ from main import handle_customer_query
 
 test_queries = [
     {
-        "description": "Transaction Analysis",
-        "query": "My payment of 5000 failed. Can you tell me why?"
+        "description": "Transaction Analysis (CUST-001 - Insufficient Balance)",
+        "query": "My payment of 5000 failed. Can you tell me why?",
+        "customer_id": "CUST-001"
     },
     {
-        "description": "Fraud Explanation",
-        "query": "Why was my card blocked? I got a fraud alert notification."
+        "description": "Fraud Explanation (CUST-002 - Card Blocked)",
+        "query": "Why was my card blocked? I got a fraud alert notification.",
+        "customer_id": "CUST-002"
     },
     {
-        "description": "Compliance Response",
-        "query": "What documents do I need for KYC verification?"
+        "description": "Compliance Response (CUST-001 - KYC Pending)",
+        "query": "What documents do I need for KYC verification?",
+        "customer_id": "CUST-001"
     },
     {
-        "description": "Dispute Handling",
-        "query": "I want to dispute an unauthorized charge on my account."
+        "description": "Dispute Handling (CUST-003 - Wrong Amount)",
+        "query": "I want to dispute a transaction. The amount charged was wrong.",
+        "customer_id": "CUST-003"
+    },
+    {
+        "description": "Compliance Response (CUST-004 - KYC Expired/Restricted)",
+        "query": "My account is restricted. What do I need to do to fix it?",
+        "customer_id": "CUST-004"
     },
 ]
 
 
 def run_tests():
     print("=" * 60)
-    print("  BANKING AI COPILOT - END-TO-END TEST")
+    print("  BANKING AI COPILOT - END-TO-END TEST (DB-BACKED)")
     print("=" * 60)
 
     results = []
@@ -38,11 +47,12 @@ def run_tests():
     for i, test in enumerate(test_queries, 1):
         print("\n" + "-" * 60)
         print(f"TEST {i}: {test['description']}")
+        print(f"Customer: {test['customer_id']}")
         print(f"Query: {test['query']}")
         print("-" * 60)
 
         try:
-            response = handle_customer_query(test["query"])
+            response = handle_customer_query(test["query"], test["customer_id"])
             print(f"\nResponse:\n{response}")
 
             if response and "Error" not in response:
